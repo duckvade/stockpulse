@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>StockPulse — Your Daily Market Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800;900&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #050508;
+    --surface: #0c0c12;
+    --surface2: #13131c;
+    --border: #1e1e2e;
+    --border2: #2a2a3e;
+    --text: #e8e8f0;
+    --muted: #6b6b8a;
+    --dim: #333348;
+    --accent: #7c6af7;
+    --accent2: #a594f9;
+    --green: #22d998;
+    --red: #ff5370;
+    --yellow: #ffd166;
+    --green-bg: rgba(34,217,152,0.08);
+    --red-bg: rgba(255,83,112,0.08);
+    --yellow-bg: rgba(255,209,102,0.08);
+    --green-border: rgba(34,217,152,0.25);
+    --red-border: rgba(255,83,112,0.25);
+    --yellow-border: rgba(255,209,102,0.25);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events:none; z-index:0; opacity:0.4;
+  }
+
+  /* GRID BG */
+  body::after {
+    content:'';
+    position:fixed; inset:0;
+    background-image: linear-gradient(var(--border) 1px, transparent 1px), linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 60px 60px;
+    opacity:0.3;
+    pointer-events:none; z-index:0;
+  }
+
+  .wrapper { max-width: 860px; margin: 0 auto; padding: 0 20px; position:relative; z-index:1; }
+
+  /* HEADER */
+  header {
+    padding: 28px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px;
+    font-weight: 900;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+  .logo span { color: var(--accent2); }
+  .logo-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 2px;
+    margin-top: 3px;
+  }
+  .date-chip {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    border-radius: 20px;
+    letter-spacing: 0.5px;
+  }
+
+  /* SETUP PANEL */
+  #setup-panel {
+    margin: 28px 0 0;
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 16px;
+    padding: 24px;
+  }
+  #setup-panel h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  #setup-panel p { font-size: 13px; color: var(--muted); margin-bottom: 16px; line-height: 1.6; }
+  .setup-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .setup-row input {
+    flex: 1; min-width: 200px;
+    background: var(--bg);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .setup-row input:focus { border-color: var(--accent); }
+  .setup-row input::placeholder { color: var(--dim); }
+  .btn-primary {
+    padding: 10px 20px;
+    background: var(--accent);
+    border: none;
+    border-radius: 10px;
+    color: #fff;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: background 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost {
+    padding: 8px 14px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+
+  /* API KEY NOTICE */
+  .api-notice {
+    margin-top: 14px;
+    padding: 12px 14px;
+    background: rgba(124,106,247,0.08);
+    border: 1px solid rgba(124,106,247,0.2);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--accent2);
+    line-height: 1.7;
+  }
+  .api-notice a { color: var(--accent2); text-decoration: underline; }
+  .api-notice strong { color: var(--text); }
+
+  /* TICKER PILLS */
+  .ticker-row {
+    display: flex; gap: 8px; flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  .ticker-pill {
+    display: flex; align-items: center; gap: 0;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 1px;
+  }
+  .ticker-pill .pill-name {
+    padding: 6px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    color: var(--accent2);
+  }
+  .ticker-pill .pill-remove {
+    padding: 6px 9px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 0 8px 8px 0;
+    color: var(--dim);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .ticker-pill .pill-remove:hover { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+
+  /* DAILY WIDGET */
+  #daily-widget {
+    margin: 24px 0 0;
+    background: linear-gradient(135deg, #0f0f1a 0%, #13101f 100%);
+    border: 1px solid rgba(124,106,247,0.3);
+    border-radius: 20px;
+    padding: 24px;
+    position: relative;
+    overflow: hidden;
+    display: none;
+  }
+  #daily-widget::before {
+    content:'';
+    position:absolute;
+    top:-80px; right:-80px;
+    width:240px; height:240px;
+    background: radial-gradient(circle, rgba(124,106,247,0.15) 0%, transparent 70%);
+    pointer-events:none;
+  }
+  .widget-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .widget-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--accent2);
+    letter-spacing: 2px;
+    margin-bottom: 4px;
+  }
+  .widget-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .widget-stats {
+    display: flex; gap: 16px; flex-wrap: wrap;
+  }
+  .stat-chip {
+    text-align: center;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 10px 16px;
+    min-width: 80px;
+  }
+  .stat-chip .num {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .stat-chip .lbl {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-top: 4px;
+  }
+  .num.green { color: var(--green); }
+  .num.red { color: var(--red); }
+  .num.yellow { color: var(--yellow); }
+
+  /* DIGEST SUMMARY */
+  .digest-box {
+    margin-top: 16px;
+    padding: 16px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    font-size: 14px;
+    color: #ccc;
+    line-height: 1.7;
+  }
+  .digest-box.loading {
+    display: flex; align-items: center; gap: 10px;
+    color: var(--muted); font-size: 13px;
+  }
+
+  /* TICKER SECTIONS */
+  .ticker-section { margin-top: 28px; }
+  .section-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-ticker {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: -0.5px;
+  }
+  .section-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .section-sentiment {
+    margin-left: auto;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+  }
+  .sentiment-bull { background: var(--green-bg); border: 1px solid var(--green-border); color: var(--green); }
+  .sentiment-bear { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red); }
+  .sentiment-neut { background: var(--yellow-bg); border: 1px solid var(--yellow-border); color: var(--yellow); }
+
+  /* ARTICLE CARDS */
+  .article-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    margin-bottom: 10px;
+    transition: border-color 0.2s, transform 0.15s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .article-card::before {
+    content:'';
+    position:absolute;
+    left:0; top:0; bottom:0;
+    width:3px;
+    background: var(--dim);
+    transition: background 0.2s;
+  }
+  .article-card.bull::before { background: var(--green); }
+  .article-card.bear::before { background: var(--red); }
+  .article-card.neut::before { background: var(--yellow); }
+  .article-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+
+  .card-meta {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .card-source {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .card-time {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+  }
+  .card-dot { color: var(--dim); font-size: 11px; }
+  .card-sentiment-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 500;
+    letter-spacing: 0.5px;
+    margin-left: auto;
+  }
+
+  .card-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    line-height: 1.45;
+    margin-bottom: 8px;
+  }
+  .card-headline {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.55;
+    margin-bottom: 12px;
+  }
+
+  /* AI SUMMARY AREA */
+  .ai-summary {
+    display: none;
+    margin-top: 12px;
+    padding: 14px;
+    border-radius: 10px;
+    border: 1px solid var(--border2);
+    background: rgba(0,0,0,0.25);
+    font-size: 13px;
+    line-height: 1.65;
+    color: #ccc;
+    animation: fadeIn 0.3s ease;
+  }
+  .ai-summary.visible { display: block; }
+  .ai-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--accent2);
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .ai-label::after {
+    content:'';
+    flex:1;
+    height:1px;
+    background: var(--border2);
+  }
+  .key-points { margin-top: 10px; padding: 0; list-style: none; }
+  .key-points li {
+    font-size: 12px;
+    color: #aaa;
+    padding: 3px 0 3px 14px;
+    position: relative;
+    line-height: 1.5;
+  }
+  .key-points li::before {
+    content:'—';
+    position:absolute; left:0;
+    color: var(--accent);
+    font-size: 10px;
+  }
+  .card-actions {
+    display: flex; gap: 8px; align-items: center; margin-top: 12px;
+  }
+  .btn-analyse {
+    padding: 7px 14px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+  }
+  .btn-analyse:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-read {
+    padding: 7px 14px;
+    background: transparent;
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.5px;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn-read:hover { border-color: var(--green-border); color: var(--green); }
+
+  /* LOADING SPINNER */
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: translateY(0); } }
+  @keyframes slideUp {
+    from { opacity:0; transform: translateY(20px); }
+    to { opacity:1; transform: translateY(0); }
+  }
+  .animate-in { animation: slideUp 0.4s ease forwards; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--dim);
+    border: 1px dashed var(--border2);
+    border-radius: 14px;
+    font-size: 14px;
+    line-height: 2;
+  }
+  .empty-icon { font-size: 32px; margin-bottom: 8px; }
+
+  /* FETCH BUTTON */
+  #fetch-btn {
+    width: 100%;
+    margin-top: 20px;
+    padding: 14px;
+    background: var(--accent);
+    border: none;
+    border-radius: 12px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  #fetch-btn:hover { background: var(--accent2); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(124,106,247,0.3); }
+  #fetch-btn:disabled { background: var(--dim); cursor: not-allowed; transform: none; box-shadow: none; }
+
+  /* IMPACT TAG */
+  .impact-tag {
+    display: inline-block;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-top: 8px;
+    border: 1px solid var(--border2);
+    color: var(--muted);
+  }
+
+  /* FOOTER */
+  footer {
+    margin: 48px 0 32px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--dim);
+    line-height: 1.8;
+    text-align: center;
+  }
+  footer a { color: var(--accent2); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* MOBILE */
+  @media (max-width: 600px) {
+    .widget-stats { gap: 10px; }
+    .stat-chip { padding: 8px 12px; min-width: 60px; }
+    .stat-chip .num { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrapper">
+
+  <!-- HEADER -->
+  <header>
+    <div>
+      <div class="logo">Stock<span>Pulse</span></div>
+      <div class="logo-sub">DAILY MARKET INTELLIGENCE</div>
+    </div>
+    <div class="date-chip" id="date-display">—</div>
+  </header>
+
+  <!-- SETUP PANEL -->
+  <div id="setup-panel">
+    <h2>⚡ Your Portfolio Watchlist</h2>
+    <p>Add your stock tickers below, enter your free API keys, then hit Fetch to get today's AI-analysed news.</p>
+
+    <div class="setup-row">
+      <input type="text" id="ticker-input" placeholder="Enter ticker (e.g. AAPL)" maxlength="10"/>
+      <button class="btn-primary" onclick="addTicker()">+ Add Stock</button>
+    </div>
+
+    <div class="ticker-row" id="ticker-row"></div>
+
+    <div style="margin-top:20px; display:flex; flex-direction:column; gap:10px;">
+      <div>
+        <label style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;display:block;margin-bottom:6px;">FINNHUB API KEY <span style="color:var(--dim)">(free news)</span></label>
+        <input type="password" id="finnhub-key" placeholder="Get free key at finnhub.io" style="width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:10px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:13px;color:var(--text);outline:none;"/>
+      </div>
+      <div>
+        <label style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;display:block;margin-bottom:6px;">ANTHROPIC API KEY <span style="color:var(--dim)">(AI summaries)</span></label>
+        <input type="password" id="claude-key" placeholder="Get key at console.anthropic.com" style="width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:10px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:13px;color:var(--text);outline:none;"/>
+      </div>
+    </div>
+
+    <div class="api-notice">
+      <strong>🔑 Two free API keys needed — takes ~2 minutes:</strong><br/>
+      1. <a href="https://finnhub.io/register" target="_blank">finnhub.io/register</a> → free account → copy your API key<br/>
+      2. <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> → API Keys → Create key (small usage cost, ~$0.001/article)<br/>
+      Keys are saved in your browser only — never sent anywhere except those two services.
+    </div>
+
+    <button id="fetch-btn" onclick="fetchAllNews()">
+      <span id="fetch-label">⚡ Fetch Today's News + AI Analysis</span>
+    </button>
+  </div>
+
+  <!-- DAILY WIDGET -->
+  <div id="daily-widget">
+    <div class="widget-header">
+      <div>
+        <div class="widget-label">TODAY'S DIGEST</div>
+        <div class="widget-title" id="widget-title">Loading your briefing...</div>
+      </div>
+      <div class="widget-stats" id="widget-stats"></div>
+    </div>
+    <div class="digest-box" id="digest-box">
+      <div class="spinner"></div> <span style="font-size:13px;color:var(--muted);">Generating AI digest...</span>
+    </div>
+  </div>
+
+  <!-- NEWS FEED -->
+  <div id="news-feed"></div>
+
+  <!-- FOOTER -->
+  <footer>
+    StockPulse runs entirely in your browser. Keys stored locally in localStorage.<br/>
+    News from <a href="https://finnhub.io" target="_blank">Finnhub</a> · AI by <a href="https://anthropic.com" target="_blank">Claude (Anthropic)</a><br/>
+    Not financial advice. Do your own research.
+  </footer>
+
+</div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────────
+let tickers = JSON.parse(localStorage.getItem('sp_tickers') || '["AAPL","NVDA"]');
+let finnhubKey = localStorage.getItem('sp_fh') || '';
+let claudeKey = localStorage.getItem('sp_cl') || '';
+let allNews = {}; // ticker -> articles[]
+let sentimentCache = {}; // url -> {sentiment, summary, keyPoints, impact}
+
+// ── INIT ───────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  document.getElementById('date-display').textContent = new Date().toLocaleDateString('en-SG', {weekday:'long',year:'numeric',month:'short',day:'numeric'});
+  if (finnhubKey) document.getElementById('finnhub-key').value = finnhubKey;
+  if (claudeKey) document.getElementById('claude-key').value = claudeKey;
+  renderTickers();
+
+  // Enter key on ticker input
+  document.getElementById('ticker-input').addEventListener('keydown', e => { if(e.key==='Enter') addTicker(); });
+};
+
+// ── TICKER MANAGEMENT ──────────────────────────────────────────────────────────
+function addTicker() {
+  const val = document.getElementById('ticker-input').value.trim().toUpperCase();
+  if (!val || tickers.includes(val)) { document.getElementById('ticker-input').value=''; return; }
+  tickers.push(val);
+  save();
+  renderTickers();
+  document.getElementById('ticker-input').value = '';
+}
+function removeTicker(t) {
+  tickers = tickers.filter(x => x !== t);
+  save();
+  renderTickers();
+}
+function renderTickers() {
+  const row = document.getElementById('ticker-row');
+  row.innerHTML = tickers.map(t => `
+    <div class="ticker-pill">
+      <div class="pill-name">${t}</div>
+      <div class="pill-remove" onclick="removeTicker('${t}')">×</div>
+    </div>`).join('');
+}
+function save() {
+  localStorage.setItem('sp_tickers', JSON.stringify(tickers));
+  if (document.getElementById('finnhub-key').value) localStorage.setItem('sp_fh', document.getElementById('finnhub-key').value);
+  if (document.getElementById('claude-key').value) localStorage.setItem('sp_cl', document.getElementById('claude-key').value);
+}
+
+// ── FETCH ALL NEWS ─────────────────────────────────────────────────────────────
+async function fetchAllNews() {
+  finnhubKey = document.getElementById('finnhub-key').value.trim();
+  claudeKey = document.getElementById('claude-key').value.trim();
+  save();
+
+  if (!finnhubKey) { alert('Please enter your Finnhub API key.'); return; }
+  if (tickers.length === 0) { alert('Add at least one ticker.'); return; }
+
+  const btn = document.getElementById('fetch-btn');
+  const lbl = document.getElementById('fetch-label');
+  btn.disabled = true;
+  lbl.innerHTML = '<span class="spinner"></span> Fetching news...';
+
+  allNews = {};
+  document.getElementById('news-feed').innerHTML = '';
+
+  const today = new Date();
+  const from = new Date(today); from.setDate(from.getDate() - 2);
+  const toStr = today.toISOString().split('T')[0];
+  const fromStr = from.toISOString().split('T')[0];
+
+  for (const ticker of tickers) {
+    lbl.innerHTML = `<span class="spinner"></span> Fetching ${ticker}...`;
+    try {
+      const url = `https://finnhub.io/api/v1/company-news?symbol=${ticker}&from=${fromStr}&to=${toStr}&token=${finnhubKey}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      allNews[ticker] = (data || []).slice(0, 5); // max 5 per ticker
+    } catch(e) {
+      allNews[ticker] = [];
+      console.error(`Failed ${ticker}:`, e);
+    }
+  }
+
+  renderFeed();
+  showWidget();
+  generateDigest();
+
+  btn.disabled = false;
+  lbl.textContent = '⟳ Refresh News';
+}
+
+// ── RENDER FEED ────────────────────────────────────────────────────────────────
+function renderFeed() {
+  const feed = document.getElementById('news-feed');
+  feed.innerHTML = '';
+
+  for (const ticker of tickers) {
+    const articles = allNews[ticker] || [];
+    const section = document.createElement('div');
+    section.className = 'ticker-section animate-in';
+    section.id = `section-${ticker}`;
+
+    section.innerHTML = `
+      <div class="section-header">
+        <div class="section-ticker">${ticker}</div>
+        <div class="section-count">${articles.length} article${articles.length!==1?'s':''}</div>
+        <div class="section-sentiment sentiment-neut" id="sent-${ticker}" style="display:none"></div>
+      </div>
+      <div id="cards-${ticker}">
+        ${articles.length === 0
+          ? `<div class="empty-state"><div class="empty-icon">📭</div>No news found for ${ticker} today.<br/><span style="font-size:12px;color:var(--dim)">Try refreshing or check the ticker symbol.</span></div>`
+          : articles.map((a, i) => buildCard(a, ticker, i)).join('')
+        }
+      </div>`;
+
+    feed.appendChild(section);
+  }
+}
+
+function buildCard(article, ticker, idx) {
+  const time = article.datetime
+    ? new Date(article.datetime * 1000).toLocaleTimeString('en-SG',{hour:'2-digit',minute:'2-digit'})
+    : '—';
+  const source = article.source || 'Unknown';
+  const title = escHtml(article.headline || 'Untitled');
+  const summary = escHtml(article.summary || '');
+  const url = article.url || '#';
+  const id = `card-${ticker}-${idx}`;
+
+  return `
+  <div class="article-card" id="${id}" onclick="toggleCard('${id}')">
+    <div class="card-meta">
+      <span class="card-source">${escHtml(source)}</span>
+      <span class="card-dot">·</span>
+      <span class="card-time">${time}</span>
+      <span class="card-sentiment-badge" id="badge-${id}" style="display:none"></span>
+    </div>
+    <div class="card-title">${title}</div>
+    ${summary ? `<div class="card-headline">${summary.slice(0,180)}${summary.length>180?'…':''}</div>` : ''}
+    <div class="card-actions" onclick="event.stopPropagation()">
+      <button class="btn-analyse" id="btn-${id}" onclick="analyseCard('${id}','${escAttr(article.headline||'')}','${escAttr(article.summary||'')}','${ticker}','${escAttr(url)}')">✦ AI Analysis</button>
+      <a class="btn-read" href="${url}" target="_blank" rel="noopener">↗ Read Article</a>
+    </div>
+    <div class="ai-summary" id="ai-${id}">
+      <div class="ai-label">CLAUDE ANALYSIS</div>
+      <div id="ai-content-${id}" style="color:var(--muted);font-size:13px;">Click "AI Analysis" to get Claude's summary.</div>
+    </div>
+  </div>`;
+}
+
+function toggleCard(id) {
+  // just a click handler — expansion handled by analyse btn
+}
+
+// ── ANALYSE SINGLE ARTICLE ─────────────────────────────────────────────────────
+async function analyseCard(id, headline, summary, ticker, url) {
+  if (!claudeKey) { alert('Enter your Anthropic API key in the setup panel.'); return; }
+
+  const btn = document.getElementById(`btn-${id}`);
+  const aiBox = document.getElementById(`ai-${id}`);
+  const aiContent = document.getElementById(`ai-content-${id}`);
+  const badge = document.getElementById(`badge-${id}`);
+  const card = document.getElementById(id);
+
+  // Toggle if already done
+  if (aiBox.classList.contains('visible') && aiContent.dataset.done) {
+    aiBox.classList.toggle('visible');
+    return;
+  }
+
+  btn.textContent = '...';
+  btn.disabled = true;
+  aiBox.classList.add('visible');
+  aiContent.innerHTML = '<div style="display:flex;align-items:center;gap:8px"><div class="spinner"></div><span>Analysing with Claude...</span></div>';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'x-api-key': claudeKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:800,
+        messages:[{
+          role:'user',
+          content:`You are a sharp financial analyst. Analyse this news article for stock ${ticker}.
+
+Headline: ${headline}
+Summary: ${summary}
+
+Reply ONLY with valid JSON, no markdown, no backticks:
+{"sentiment":"Bullish|Bearish|Neutral","confidence":"High|Medium|Low","summary":"2-3 sentence plain English explanation of what happened and why it matters for ${ticker} investors","keyPoints":["concise point 1","concise point 2","concise point 3"],"impact":"Short-term|Long-term|Both|Unclear","reason":"One sentence on WHY you picked this sentiment"}`
+        }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content||[]).map(b=>b.text||'').join('');
+    const clean = text.replace(/```json|```/g,'').trim();
+    const parsed = JSON.parse(clean);
+
+    const sentClass = parsed.sentiment==='Bullish'?'bull':parsed.sentiment==='Bearish'?'bear':'neut';
+    const sentColor = parsed.sentiment==='Bullish'?'var(--green)':parsed.sentiment==='Bearish'?'var(--red)':'var(--yellow)';
+    const sentBg = parsed.sentiment==='Bullish'?'var(--green-bg)':parsed.sentiment==='Bearish'?'var(--red-bg)':'var(--yellow-bg)';
+    const sentBorder = parsed.sentiment==='Bullish'?'var(--green-border)':parsed.sentiment==='Bearish'?'var(--red-border)':'var(--yellow-border)';
+
+    card.className = `article-card ${sentClass}`;
+    badge.style.cssText = `display:inline-block;background:${sentBg};border:1px solid ${sentBorder};color:${sentColor};font-family:'DM Mono',monospace;font-size:10px;padding:2px 8px;border-radius:20px;font-weight:500;letter-spacing:0.5px;margin-left:auto;`;
+    badge.textContent = `● ${parsed.sentiment.toUpperCase()} · ${parsed.confidence}`;
+
+    aiContent.innerHTML = `
+      <p style="margin-bottom:10px">${escHtml(parsed.summary)}</p>
+      <ul class="key-points">${(parsed.keyPoints||[]).map(p=>`<li>${escHtml(p)}</li>`).join('')}</ul>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="impact-tag">Impact: ${escHtml(parsed.impact)}</span>
+        <span style="font-size:11px;color:var(--dim);font-family:'DM Mono',monospace">${escHtml(parsed.reason||'')}</span>
+      </div>`;
+    aiContent.dataset.done = '1';
+
+    // Update section sentiment tally
+    updateSectionSentiment(ticker);
+  } catch(e) {
+    aiContent.innerHTML = `<span style="color:var(--red);font-size:13px">Error: ${e.message}. Check your Anthropic API key.</span>`;
+  }
+
+  btn.textContent = '▲ Hide Analysis';
+  btn.disabled = false;
+  btn.onclick = () => { aiBox.classList.toggle('visible'); };
+}
+
+// ── SECTION SENTIMENT TALLY ────────────────────────────────────────────────────
+function updateSectionSentiment(ticker) {
+  const cards = document.querySelectorAll(`#cards-${ticker} .article-card`);
+  let bull=0, bear=0, neut=0;
+  cards.forEach(c => {
+    if(c.classList.contains('bull')) bull++;
+    else if(c.classList.contains('bear')) bear++;
+    else if(c.classList.contains('neut')) neut++;
+  });
+  const total = bull+bear+neut;
+  if (total===0) return;
+  const el = document.getElementById(`sent-${ticker}`);
+  if (!el) return;
+  el.style.display = 'block';
+  if (bull>bear && bull>neut) { el.className='section-sentiment sentiment-bull'; el.textContent='↑ BULLISH'; }
+  else if (bear>bull && bear>neut) { el.className='section-sentiment sentiment-bear'; el.textContent='↓ BEARISH'; }
+  else { el.className='section-sentiment sentiment-neut'; el.textContent='→ MIXED'; }
+}
+
+// ── DAILY WIDGET ───────────────────────────────────────────────────────────────
+function showWidget() {
+  const widget = document.getElementById('daily-widget');
+  widget.style.display = 'block';
+
+  const totalArticles = Object.values(allNews).reduce((s,a)=>s+a.length,0);
+  const stockCount = tickers.length;
+
+  document.getElementById('widget-title').textContent = `${stockCount} stock${stockCount!==1?'s':''} · ${totalArticles} article${totalArticles!==1?'s':''} today`;
+
+  document.getElementById('widget-stats').innerHTML = `
+    <div class="stat-chip"><div class="num yellow">${stockCount}</div><div class="lbl">STOCKS</div></div>
+    <div class="stat-chip"><div class="num" style="color:var(--accent2)">${totalArticles}</div><div class="lbl">ARTICLES</div></div>`;
+}
+
+async function generateDigest() {
+  if (!claudeKey) {
+    document.getElementById('digest-box').innerHTML = '<span style="color:var(--muted);font-size:13px">Add your Anthropic API key to get the AI daily digest.</span>';
+    return;
+  }
+
+  const summaries = tickers.map(t => {
+    const articles = allNews[t] || [];
+    const headlines = articles.map(a=>a.headline||'').filter(Boolean).slice(0,3).join('; ');
+    return `${t}: ${headlines || 'No news today'}`;
+  }).join('\n');
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', 'x-api-key': claudeKey, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' },
+      body: JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:400,
+        messages:[{
+          role:'user',
+          content:`You are a concise financial morning briefing writer. Given these stock news headlines for today, write a 3-4 sentence portfolio digest. Be direct, no fluff. Mention which stocks have positive/negative/mixed news. No bullet points.
+
+${summaries}
+
+Write the briefing now:`
+        }]
+      })
+    });
+    const data = await res.json();
+    const text = (data.content||[]).map(b=>b.text||'').join('').trim();
+    document.getElementById('digest-box').innerHTML = text || 'No digest generated.';
+  } catch(e) {
+    document.getElementById('digest-box').innerHTML = `<span style="color:var(--red)">Digest error: ${e.message}</span>`;
+  }
+}
+
+// ── UTILS ──────────────────────────────────────────────────────────────────────
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escAttr(str) {
+  return String(str).replace(/'/g,"\\'").replace(/\n/g,' ').slice(0,200);
+}
+</script>
+</body>
+</html>
